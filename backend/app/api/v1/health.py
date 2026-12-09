@@ -1,0 +1,50 @@
+import logging
+
+from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
+from pymongo.database import Database
+from pymongo.errors import PyMongoError
+
+from app.database.mongo import get_db
+
+
+router = APIRouter(tags=["health"])
+logger = logging.getLogger(__name__)
+
+
+@router.get("/")
+async def root() -> dict:
+    return {
+        "status": "ok",
+        "docs": "/docs",
+        "health": "/health",
+        "database_health": "/health/db",
+    }
+
+
+@router.get("/health")
+async def health() -> dict:
+    return {"status": "ok"}
+
+
+@router.get("/ready")
+async def ready() -> dict:
+    return {"status": "ready"}
+
+
+@router.get("/api/v1/health")
+async def versioned_health() -> dict:
+    return {"status": "ok", "api_version": "v1"}
+
+
+@router.get("/health/db", response_model=None)
+def database_health(db: Database = Depends(get_db)) -> dict | JSONResponse:
+    try:
+        db.command("ping")
+    except PyMongoError as exc:
+        logger.warning("Database health check failed (%s)", type(exc).__name__)
+        return JSONResponse(
+            status_code=503,
+            content={"status": "unhealthy", "database": db.name},
+        )
+    return {"status": "healthy", "database": db.name}

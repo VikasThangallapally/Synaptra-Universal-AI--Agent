@@ -1,0 +1,25 @@
+# Secrets and local environment files
+**/.env
+**/.env.*
+!**/.env.example
+
+# Python
+**/__pycache__/
+**/.pytest_cache/
+**/.venv/
+**/venv/
+**/*.py[cod]
+
+# Node and generated web output
+**/node_modules/
+**/dist/
+**/build/
+npm-debug.log*
+
+# Local data, logs, and editor files
+backend/storage/
+**/*.log
+**/.DS_Store
+**/Thumbs.db
+.vscode/
+.idea/

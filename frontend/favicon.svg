@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="8" y1="4" x2="56" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#104c68"/>
+      <stop offset="1" stop-color="#081b32"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="18" y1="16" x2="47" y2="50" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#b8f5ff"/>
+      <stop offset="1" stop-color="#40cfff"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bg)"/>
+  <path d="M32 8 52.8 20v24L32 56 11.2 44V20L32 8Z" stroke="#57d8ff" stroke-opacity=".42" stroke-width="1.5"/>
+  <path d="M31.8 19.5c-2.2-3.1-7.5-2.2-8.3 1.8-4.1-.2-6.2 4.5-3.6 7.3-2.5 2.8-1.1 7.4 2.9 8.1-.4 4.1 3.9 6.7 7.5 4.4l1.7-1.2V20.8l-.2-1.3Zm.4 0c2.2-3.1 7.5-2.2 8.3 1.8 4.1-.2 6.2 4.5 3.6 7.3 2.5 2.8 1.1 7.4-2.9 8.1.4 4.1-3.9 6.7-7.5 4.4L32 39.9V20.8l.2-1.3Z" stroke="url(#glow)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M24.4 25.1h4.2l2.2 2.2m-7.8 6.1h5.1l2.7-2.7m-6.1 8.1 3.4-3.4h2.7m9.2-10.3h-4.2L33.6 27m7.8 6.4h-5.1l-2.7-2.7m6.1 8.1-3.4-3.4h-2.7M32 17v4m0 18.9v5.3" stroke="#b8f5ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="23.1" cy="25.1" r="1.6" fill="#b8f5ff"/>
+  <circle cx="40.9" cy="25.1" r="1.6" fill="#b8f5ff"/>
+  <circle cx="23.8" cy="39.4" r="1.6" fill="#b8f5ff"/>
+  <circle cx="40.2" cy="39.4" r="1.6" fill="#b8f5ff"/>
+  <circle cx="32" cy="16.5" r="1.6" fill="#b8f5ff"/>
+</svg>
