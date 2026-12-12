@@ -320,7 +320,7 @@ function PhoneSecurityDialog({ onClose, onUnauthorized }) {
                 value={phoneNumber}
                 onChange={(event) => setPhoneNumber(event.target.value)}
                 placeholder="+14155550123"
-                pattern="\\+[1-9][0-9]{7,14}"
+                pattern="\+[1-9][0-9]{7,14}"
                 required
               />
             </label>
