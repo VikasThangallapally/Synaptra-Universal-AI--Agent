@@ -17,6 +17,9 @@ class User:
     is_active: bool = True
     created_at: datetime = field(default_factory=utc_now)
     updated_at: datetime = field(default_factory=utc_now)
+    phone_number: str | None = None
+    phone_verified: bool = False
+    auth_version: int = 0
 
 
 @dataclass
@@ -124,6 +127,8 @@ def _mongo_value(value):
 
 def to_document(record) -> dict:
     document = _mongo_value(asdict(record))
+    if isinstance(record, User) and document.get("phone_number") is None:
+        document.pop("phone_number")
     document["_id"] = document.pop("id")
     return document
 

@@ -91,11 +91,24 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .form-field input:-webkit-autofill,.form-field input:-webkit-autofill:hover,.form-field input:-webkit-autofill:focus { -webkit-text-fill-color: #f4f2fa; -webkit-box-shadow: 0 0 0 1000px #171822 inset; caret-color: #f4f2fa; transition: background-color 9999s ease-out 0s; }
 .password-note { margin: -7px 0 0; color: #777a8f; font-size: 10px; line-height: 1.5; }
 .form-error { margin: -4px 0 0; color: #ff9aa7; font-size: 11px; line-height: 1.5; }
+.form-notice { margin: 0; color: #9ce5c5; font-size: 11px; line-height: 1.6; }
+.auth-text-button { justify-self: center; padding: 7px; border: 0; color: #aaa1ef; background: transparent; font-size: 11px; }
+.auth-text-button:hover { color: #d3cbff; text-decoration: underline; }
+.forgot-password-link { margin-top: 9px; }
 .primary-button { display: flex; align-items: center; justify-content: space-between; border: 1px solid rgba(210,201,255,.2); border-radius: 10px; color: #fff; background: linear-gradient(110deg,#8c78f6,#6f5cda); box-shadow: 0 10px 24px rgba(100,77,215,.18); font-size: 12px; font-weight: 700; transition: transform .18s,filter .18s,box-shadow .18s; }
 .primary-button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.09); box-shadow: 0 13px 28px rgba(100,77,215,.28); }
 .primary-button:disabled { cursor: wait; opacity: .7; }
 .auth-submit { min-height: 47px; margin-top: 3px; padding: 0 15px; }
 .privacy-note { margin: 25px 0 0; color: #66687b; text-align: center; font-size: 10px; }
+.dialog-backdrop { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(5,8,20,.72); backdrop-filter: blur(7px); }
+.phone-security-dialog { width: min(440px,100%); position: relative; padding: 30px; border: 1px solid rgba(168,185,255,.2); border-radius: 18px; color: #eeeef7; background: #111525; box-shadow: 0 28px 90px rgba(0,0,0,.45); }
+.phone-security-dialog h2 { margin: 0 0 8px; color: #f1eff8; font: 700 24px "Manrope",sans-serif; }
+.phone-security-dialog > .auth-intro { margin-bottom: 22px; }
+.dialog-close { position: absolute; top: 12px; right: 14px; width: 30px; height: 30px; border: 0; border-radius: 8px; color: #a7a9bd; background: transparent; font-size: 24px; }
+.dialog-close:hover { color: #fff; background: rgba(255,255,255,.08); }
+.phone-security-form { margin-top: 20px; }
+.phone-verified { display: grid; gap: 8px; margin-top: 20px; }
+.dialog-done { width: 100%; min-height: 44px; margin-top: 20px; padding: 0 15px; }
 
 .ai-aura { width: 270px; height: 270px; position: relative; display: grid; place-items: center; margin: 42px 0 0 auto; perspective: 700px; }
 .aura-halo { position: absolute; width: 68%; height: 68%; border-radius: 50%; background: rgba(119,94,226,.25); filter: blur(50px); animation: halo-pulse 5s ease-in-out infinite; }
@@ -145,6 +158,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .active-conversation-title { min-width: 0; flex: 1; overflow: hidden; color: #e2e0ed; font: 600 15px "Manrope",sans-serif; text-overflow: ellipsis; white-space: nowrap; }
 .header-account { display: flex; align-items: center; gap: 10px; }
 .header-avatar { display: none; }
+.header-account .phone-security-button { border-color: rgba(174,190,255,.15); color: #c8c3ee; background: rgba(255,255,255,.035); }
 .header-account button { padding: 8px 11px; border: 1px solid transparent; border-radius: 8px; color: #b4b4c7; background: transparent; font-size: 12px; }
 .header-account button:hover { border-color: var(--line); color: #e5e2f5; background: rgba(255,255,255,.04); }
 .header-account .theme-toggle { padding: 0; border-color: rgba(174,190,255,.2); color: #c6caff; background: rgba(255,255,255,.045); }
@@ -304,6 +318,13 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 :root[data-theme="light"] .auth-panel-mark { border-color: rgba(79,98,148,.15); color: #705bd2; }
 :root[data-theme="light"] .auth-form-wrap h2 { color: #202c49; }
 :root[data-theme="light"] .auth-intro { color: #66728b; }
+:root[data-theme="light"] .auth-text-button { color: #6452c6; }
+:root[data-theme="light"] .auth-text-button:hover { color: #4936aa; }
+:root[data-theme="light"] .form-notice { color: #19744e; }
+:root[data-theme="light"] .phone-security-dialog { border-color: rgba(72,96,145,.16); color: #283653; background: #fff; }
+:root[data-theme="light"] .phone-security-dialog h2 { color: #202c49; }
+:root[data-theme="light"] .dialog-close { color: #68748e; }
+:root[data-theme="light"] .dialog-close:hover { color: #283653; background: rgba(54,73,118,.07); }
 :root[data-theme="light"] .auth-tabs { border-color: rgba(53,72,111,.12); background: #edf1f9; }
 :root[data-theme="light"] .auth-tabs button { color: #68748c; }
 :root[data-theme="light"] .auth-tabs button.selected { color: #2a3551; background: #fff; box-shadow: 0 1px 5px rgba(34,52,88,.12); }
@@ -346,6 +367,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 :root[data-theme="light"] .active-conversation-title { color: #283653; }
 :root[data-theme="light"] .header-account button { color: #596783; }
 :root[data-theme="light"] .header-account button:hover { border-color: rgba(44,61,97,.12); color: #283653; background: rgba(54,73,118,.05); }
+:root[data-theme="light"] .header-account .phone-security-button { border-color: rgba(65,85,130,.18); color: #6452c6; background: rgba(255,255,255,.72); }
 :root[data-theme="light"] .header-account .theme-toggle { border-color: rgba(65,85,130,.18); color: #6452c6; background: rgba(255,255,255,.72); }
 :root[data-theme="light"] .empty-conversation h1 { color: #253452; }
 :root[data-theme="light"] .empty-conversation > p { color: #64718c; }

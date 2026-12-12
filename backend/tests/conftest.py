@@ -41,6 +41,12 @@ def auth_client():
     client = mongomock.MongoClient()
     database = client["test"]
     database["users"].create_index("email", unique=True)
+    database["users"].create_index(
+        "phone_number",
+        unique=True,
+        sparse=True,
+        name="uq_users_phone_number",
+    )
 
     def override_get_db():
         yield database

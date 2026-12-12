@@ -39,6 +39,12 @@ def initialize_database(database: Database | None = None) -> str:
         database = get_database()
     database.command("ping")
     database["users"].create_index("email", unique=True, name="uq_users_email")
+    database["users"].create_index(
+        "phone_number",
+        unique=True,
+        sparse=True,
+        name="uq_users_phone_number",
+    )
     database["conversations"].create_index(
         [("user_id", 1), ("updated_at", -1)],
         name="ix_conversations_user_updated",

@@ -16,7 +16,11 @@ from app.database.repositories.user_repository import UserRepository
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
-def create_token(subject: UUID, token_type: Literal["access", "refresh"]) -> str:
+def create_token(
+    subject: UUID,
+    token_type: Literal["access", "refresh"],
+    auth_version: int = 0,
+) -> str:
     settings = get_settings()
     if token_type == "access":
         expires = timedelta(minutes=settings.access_token_expire_minutes)
@@ -26,13 +30,17 @@ def create_token(subject: UUID, token_type: Literal["access", "refresh"]) -> str
     payload = {
         "sub": str(subject),
         "type": token_type,
+        "auth_version": auth_version,
         "iat": now,
         "exp": now + expires,
     }
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
 
-def decode_token(token: str, expected_type: Literal["access", "refresh"]) -> UUID:
+def _decode_token_payload(
+    token: str,
+    expected_type: Literal["access", "refresh"],
+) -> dict:
     settings = get_settings()
     try:
         payload = jwt.decode(
@@ -42,12 +50,29 @@ def decode_token(token: str, expected_type: Literal["access", "refresh"]) -> UUI
         )
         if payload.get("type") != expected_type:
             raise JWTError("Unexpected token type")
-        return UUID(payload["sub"])
+        return payload
     except (JWTError, KeyError, ValueError, TypeError):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired authentication credentials",
         )
+
+
+def decode_token(token: str, expected_type: Literal["access", "refresh"]) -> UUID:
+    return UUID(_decode_token_payload(token, expected_type)["sub"])
+
+
+def decode_token_auth_version(
+    token: str,
+    expected_type: Literal["access", "refresh"],
+) -> int:
+    version = _decode_token_payload(token, expected_type).get("auth_version", 0)
+    if not isinstance(version, int) or version < 0:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired authentication credentials",
+        )
+    return version
 
 
 def get_current_user(
@@ -60,4 +85,9 @@ def get_current_user(
     user = UserRepository(db).get_by_id(user_id)
     if user is None or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive or unknown user")
+    if decode_token_auth_version(credentials.credentials, "access") != user.auth_version:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired authentication credentials",
+        )
     return user

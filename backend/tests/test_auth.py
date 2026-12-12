@@ -46,6 +46,155 @@ def test_unauthorized_auth_me(auth_client):
     assert response.status_code == 401
 
 
+def test_verified_phone_can_reset_password_with_sms_code(auth_client, monkeypatch):
+    sent_numbers = []
+    monkeypatch.setattr(
+        "app.api.v1.auth.send_sms_verification",
+        lambda phone_number: sent_numbers.append(phone_number),
+    )
+    monkeypatch.setattr(
+        "app.api.v1.auth.check_sms_verification",
+        lambda _phone_number, code: code == "123456",
+    )
+
+    registration = auth_client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Test User",
+            "email": "sms-reset@example.com",
+            "password": "SecurePass123",
+        },
+    )
+    assert registration.status_code == 201
+    login = auth_client.post(
+        "/api/v1/auth/login",
+        json={"email": "sms-reset@example.com", "password": "SecurePass123"},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    phone = "+14155550123"
+    sent = auth_client.post(
+        "/api/v1/auth/phone/send-verification",
+        headers=headers,
+        json={"phone_number": phone},
+    )
+    assert sent.status_code == 200
+    verified = auth_client.post(
+        "/api/v1/auth/phone/verify",
+        headers=headers,
+        json={"phone_number": phone, "code": "123456"},
+    )
+    assert verified.status_code == 200
+
+    reset_requested = auth_client.post(
+        "/api/v1/auth/password-reset/request",
+        json={"email": "sms-reset@example.com"},
+    )
+    assert reset_requested.status_code == 202
+    assert sent_numbers == [phone, phone]
+
+    reset = auth_client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={
+            "email": "sms-reset@example.com",
+            "code": "123456",
+            "new_password": "NewSecurePass456",
+        },
+    )
+    assert reset.status_code == 200
+    assert auth_client.post(
+        "/api/v1/auth/login",
+        json={"email": "sms-reset@example.com", "password": "SecurePass123"},
+    ).status_code == 401
+    assert auth_client.post(
+        "/api/v1/auth/login",
+        json={"email": "sms-reset@example.com", "password": "NewSecurePass456"},
+    ).status_code == 200
+    assert auth_client.get(
+        "/api/v1/auth/me",
+        headers=headers,
+    ).status_code == 401
+    assert auth_client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": login.json()["refresh_token"]},
+    ).status_code == 401
+
+
+def test_verified_phone_cannot_be_linked_to_another_account(auth_client, monkeypatch):
+    monkeypatch.setattr("app.api.v1.auth.send_sms_verification", lambda _phone_number: None)
+    monkeypatch.setattr("app.api.v1.auth.check_sms_verification", lambda _phone_number, _code: True)
+
+    def create_account(email):
+        registration = auth_client.post(
+            "/api/v1/auth/register",
+            json={
+                "full_name": "Test User",
+                "email": email,
+                "password": "SecurePass123",
+            },
+        )
+        assert registration.status_code == 201
+        login = auth_client.post(
+            "/api/v1/auth/login",
+            json={"email": email, "password": "SecurePass123"},
+        )
+        return {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    first_headers = create_account("phone-owner@example.com")
+    second_headers = create_account("phone-other@example.com")
+    phone = "+14155550124"
+
+    assert auth_client.post(
+        "/api/v1/auth/phone/send-verification",
+        headers=first_headers,
+        json={"phone_number": phone},
+    ).status_code == 200
+    assert auth_client.post(
+        "/api/v1/auth/phone/verify",
+        headers=first_headers,
+        json={"phone_number": phone, "code": "123456"},
+    ).status_code == 200
+    conflict = auth_client.post(
+        "/api/v1/auth/phone/send-verification",
+        headers=second_headers,
+        json={"phone_number": phone},
+    )
+    assert conflict.status_code == 409
+
+
+def test_password_reset_does_not_send_to_unverified_phone(auth_client, monkeypatch):
+    sent_numbers = []
+    monkeypatch.setattr(
+        "app.api.v1.auth.send_sms_verification",
+        lambda phone_number: sent_numbers.append(phone_number),
+    )
+    registration = auth_client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Test User",
+            "email": "unverified-reset@example.com",
+            "password": "SecurePass123",
+        },
+    )
+    assert registration.status_code == 201
+
+    response = auth_client.post(
+        "/api/v1/auth/password-reset/request",
+        json={"email": "unverified-reset@example.com"},
+    )
+
+    assert response.status_code == 202
+    assert sent_numbers == []
+
+
+def test_phone_verification_requires_a_signed_in_user(auth_client):
+    response = auth_client.post(
+        "/api/v1/auth/phone/send-verification",
+        json={"phone_number": "+14155550123"},
+    )
+    assert response.status_code == 401
+
+
 def test_invalid_registration_input_returns_cors_enabled_422(client):
     response = client.post(
         "/api/v1/auth/register",

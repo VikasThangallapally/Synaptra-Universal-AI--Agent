@@ -88,17 +88,44 @@ function AuthScreen({ onAuthenticated, theme, onToggleTheme }) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [resetCode, setResetCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const registering = mode === "register";
+  const resetting = mode === "forgot" || mode === "forgot-confirm";
+  const confirmingReset = mode === "forgot-confirm";
 
   async function submit(event) {
     event.preventDefault();
     setError("");
+    setNotice("");
     setBusy(true);
     try {
       const cleanEmail = email.trim().toLowerCase();
-      if (registering) {
+      if (mode === "forgot") {
+        const response = await apiRequest("/api/v1/auth/password-reset/request", {
+          method: "POST",
+          body: JSON.stringify({ email: cleanEmail }),
+        }, undefined, false);
+        setMode("forgot-confirm");
+        setNotice(response.detail);
+        return;
+      } else if (confirmingReset) {
+        const response = await apiRequest("/api/v1/auth/password-reset/confirm", {
+          method: "POST",
+          body: JSON.stringify({
+            email: cleanEmail,
+            code: resetCode,
+            new_password: password,
+          }),
+        }, undefined, false);
+        setMode("login");
+        setPassword("");
+        setResetCode("");
+        setNotice(response.detail);
+        return;
+      } else if (registering) {
         if (!fullName.trim()) throw new Error("Please enter your name.");
         if (!PASSWORD_PATTERN.test(password)) {
           throw new Error("Use 12-128 characters with uppercase, lowercase, and a number.");
@@ -162,18 +189,24 @@ function AuthScreen({ onAuthenticated, theme, onToggleTheme }) {
       <section className="auth-panel">
         <div className="auth-panel-top"><span>{registering ? "Your AI workspace" : "Personal AI workspace"}</span><span className="auth-panel-mark"><Icon name="spark" size={14} /></span></div>
         <div className="auth-form-wrap">
-          <p className="section-overline">{registering ? "START YOUR JOURNEY" : "WELCOME BACK"}</p>
-          <h2>{registering ? "Create your account" : "Sign in to continue"}</h2>
+          <p className="section-overline">{resetting ? "ACCOUNT RECOVERY" : registering ? "START YOUR JOURNEY" : "WELCOME BACK"}</p>
+          <h2>{resetting ? confirmingReset ? "Choose a new password" : "Reset your password" : registering ? "Create your account" : "Sign in to continue"}</h2>
           <p className="auth-intro">
-            {registering
+            {resetting
+              ? confirmingReset
+                ? "Enter the SMS code sent to your verified phone and choose a new password."
+                : "We’ll send a one-time code to the verified phone number linked to your account."
+              : registering
               ? "Set up your personal workspace and discover what you can do with AI."
               : "Your conversations are right where you left them."}
           </p>
 
-          <div className="auth-tabs" role="tablist" aria-label="Account options">
-            <button type="button" className={!registering ? "selected" : ""} onClick={() => { setMode("login"); setError(""); }}>Sign in</button>
-            <button type="button" className={registering ? "selected" : ""} onClick={() => { setMode("register"); setError(""); }}>Create account</button>
-          </div>
+          {!resetting && (
+            <div className="auth-tabs" role="tablist" aria-label="Account options">
+              <button type="button" className={!registering ? "selected" : ""} onClick={() => { setMode("login"); setError(""); setNotice(""); }}>Sign in</button>
+              <button type="button" className={registering ? "selected" : ""} onClick={() => { setMode("register"); setError(""); setNotice(""); }}>Create account</button>
+            </div>
+          )}
 
           <form className="auth-form" onSubmit={submit}>
             {registering && (
@@ -184,23 +217,130 @@ function AuthScreen({ onAuthenticated, theme, onToggleTheme }) {
             )}
             <label className="form-field">
               <span>Email address</span>
-              <input autoComplete="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required />
+              <input autoComplete="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" readOnly={confirmingReset} required />
             </label>
-            <label className="form-field">
-              <span>Password</span>
-              <input autoComplete={registering ? "new-password" : "current-password"} type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required />
-            </label>
-            {registering && <p className="password-note">12-128 characters, with uppercase, lowercase, and a number.</p>}
+            {confirmingReset && (
+              <label className="form-field">
+                <span>SMS verification code</span>
+                <input autoComplete="one-time-code" inputMode="numeric" value={resetCode} onChange={(event) => setResetCode(event.target.value)} placeholder="Enter the code" required />
+              </label>
+            )}
+            {(!resetting || confirmingReset) && (
+              <label className="form-field">
+                <span>{confirmingReset ? "New password" : "Password"}</span>
+                <input autoComplete={registering || confirmingReset ? "new-password" : "current-password"} type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={confirmingReset ? "Choose a new password" : "Enter your password"} required />
+              </label>
+            )}
+            {(registering || confirmingReset) && <p className="password-note">12-128 characters, with uppercase, lowercase, and a number.</p>}
             {error && <p className="form-error" role="alert">{error}</p>}
+            {notice && <p className="form-notice" role="status">{notice}</p>}
             <button className="primary-button auth-submit" type="submit" disabled={busy}>
-              <span>{busy ? "One moment…" : registering ? "Create account" : "Sign in"}</span>
+              <span>{busy ? "One moment…" : mode === "forgot" ? "Send SMS code" : confirmingReset ? "Reset password" : registering ? "Create account" : "Sign in"}</span>
               <Icon name="arrow" size={17} />
             </button>
           </form>
-          <p className="privacy-note">Your account is private to you.</p>
+          {mode === "login" && <button className="auth-text-button forgot-password-link" type="button" onClick={() => { setMode("forgot"); setPassword(""); setError(""); setNotice(""); }}>Forgot password?</button>}
+          {confirmingReset && <button className="auth-text-button" type="button" onClick={() => { setMode("forgot"); setResetCode(""); setError(""); setNotice(""); }}>Resend SMS code</button>}
+          {resetting && <button className="auth-text-button" type="button" onClick={() => { setMode("login"); setError(""); setNotice(""); }}>Back to sign in</button>}
+          {!resetting && <p className="privacy-note">Your account is private to you.</p>}
         </div>
       </section>
     </main>
+  );
+}
+
+function PhoneSecurityDialog({ onClose, onUnauthorized }) {
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [code, setCode] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
+  const [verified, setVerified] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    apiRequest("/api/v1/auth/me", {}, onUnauthorized)
+      .then((account) => {
+        if (!active) return;
+        setPhoneNumber(account.phone_number || "");
+        setVerified(account.phone_verified);
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message || "Could not load phone security.");
+      });
+    return () => { active = false; };
+  }, [onUnauthorized]);
+
+  async function submit(event) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      const path = codeSent ? "/api/v1/auth/phone/verify" : "/api/v1/auth/phone/send-verification";
+      const body = codeSent ? { phone_number: phoneNumber, code } : { phone_number: phoneNumber };
+      const response = await apiRequest(path, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }, onUnauthorized);
+      if (codeSent) {
+        setVerified(true);
+        setNotice(response.detail);
+      } else {
+        setCodeSent(true);
+        setNotice("Enter the code sent to your phone.");
+      }
+    } catch (requestError) {
+      setError(requestError.message || "Could not update phone security.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="dialog-backdrop" role="presentation">
+      <section className="phone-security-dialog" role="dialog" aria-modal="true" aria-labelledby="phone-security-title">
+        <button className="dialog-close" type="button" onClick={onClose} aria-label="Close phone security">×</button>
+        <p className="section-overline">ACCOUNT SECURITY</p>
+        <h2 id="phone-security-title">Phone security</h2>
+        <p className="auth-intro">Verify a phone number to use it for password recovery SMS.</p>
+        {verified ? (
+          <div className="phone-verified">
+            <p className="form-notice" role="status">Verified phone: {phoneNumber}</p>
+            <p className="password-note">This number is linked to your account for password recovery.</p>
+          </div>
+        ) : (
+          <form className="auth-form phone-security-form" onSubmit={submit}>
+            <label className="form-field">
+              <span>Phone number (international format)</span>
+              <input
+                autoComplete="tel"
+                type="tel"
+                value={phoneNumber}
+                onChange={(event) => setPhoneNumber(event.target.value)}
+                placeholder="+14155550123"
+                pattern="\\+[1-9][0-9]{7,14}"
+                required
+              />
+            </label>
+            {codeSent && (
+              <label className="form-field">
+                <span>SMS verification code</span>
+                <input autoComplete="one-time-code" inputMode="numeric" value={code} onChange={(event) => setCode(event.target.value)} required />
+              </label>
+            )}
+            {error && <p className="form-error" role="alert">{error}</p>}
+            {notice && <p className="form-notice" role="status">{notice}</p>}
+            <button className="primary-button auth-submit" type="submit" disabled={busy}>
+              <span>{busy ? "One moment…" : codeSent ? "Verify phone" : "Send SMS code"}</span>
+              <Icon name="arrow" size={17} />
+            </button>
+          </form>
+        )}
+        {verified && <button className="primary-button dialog-done" type="button" onClick={onClose}>Done</button>}
+      </section>
+    </div>
   );
 }
 
@@ -387,6 +527,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [historyError, setHistoryError] = useState("");
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
+  const [phoneSecurityOpen, setPhoneSecurityOpen] = useState(false);
   const messagesRef = useRef(null);
   const sendingRef = useRef(false);
 
@@ -578,6 +719,7 @@ export default function App() {
             {activeConversation?.title || (activeId ? "Conversation" : "New conversation")}
           </div>
           <div className="header-account">
+            <button className="phone-security-button" type="button" onClick={() => setPhoneSecurityOpen(true)}>Phone security</button>
             <span className="header-avatar">{user.slice(0, 1).toUpperCase()}</span>
             <ThemeToggle
               theme={theme}
@@ -586,6 +728,13 @@ export default function App() {
             <button type="button" onClick={signOut}>Sign out</button>
           </div>
         </header>
+
+        {phoneSecurityOpen && (
+          <PhoneSecurityDialog
+            onClose={() => setPhoneSecurityOpen(false)}
+            onUnauthorized={handleUnauthorized}
+          />
+        )}
 
         <div className="conversation-content" ref={messagesRef} aria-live="polite">
           {isLoadingConversation && <div className="conversation-loading"><span />Opening conversation…</div>}

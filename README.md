@@ -40,6 +40,13 @@ values into source files:
 - `JWT_SECRET_KEY` — random secret, at least 32 characters
 - `CORS_ORIGINS` — JSON list with the deployed Vercel origin, for example
   `["https://your-project.vercel.app"]`
+- `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and
+  `TWILIO_VERIFY_SERVICE_SID` — Twilio Verify credentials for phone enrollment
+  and SMS password recovery
+
+After adding these values and deploying, users sign in, open **Phone security**,
+and verify their number in international E.164 format before SMS password reset
+can be used.
 
 After both services deploy, verify the Render `/health` endpoint and sign in
 through the Vercel site. Render's free service may sleep when idle, so the first

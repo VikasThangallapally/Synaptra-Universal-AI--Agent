@@ -24,6 +24,23 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class PhoneNumberRequest(BaseModel):
+    phone_number: str = Field(pattern=r"^\+[1-9][0-9]{7,14}$")
+
+
+class PhoneVerificationRequest(PhoneNumberRequest):
+    code: str = Field(pattern=r"^[0-9]{4,10}$")
+
+
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetConfirmRequest(PasswordResetRequest):
+    code: str = Field(pattern=r"^[0-9]{4,10}$")
+    new_password: str
+
+
 class RefreshRequest(BaseModel):
     refresh_token: str
 
@@ -40,11 +57,7 @@ class AuthService:
         self.users = UserRepository(db)
 
     def register(self, request: RegisterRequest) -> User:
-        if not PASSWORD_PATTERN.match(request.password):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Password must be 12-128 characters and include uppercase, lowercase, and a number",
-            )
+        self.validate_password(request.password)
         if self.users.get_by_email(str(request.email)) is not None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -57,6 +70,14 @@ class AuthService:
         )
         return self.users.add(user)
 
+    @staticmethod
+    def validate_password(password: str) -> None:
+        if not PASSWORD_PATTERN.match(password):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Password must be 12-128 characters and include uppercase, lowercase, and a number",
+            )
+
     def login(self, request: LoginRequest) -> User | None:
         user = self.users.get_by_email(str(request.email))
         if user is None or not verify_password(request.password, user.password_hash):
@@ -67,6 +88,6 @@ class AuthService:
 
     def create_tokens(self, user: User) -> TokenResponse:
         return TokenResponse(
-            access_token=create_token(user.id, "access"),
-            refresh_token=create_token(user.id, "refresh"),
+            access_token=create_token(user.id, "access", user.auth_version),
+            refresh_token=create_token(user.id, "refresh", user.auth_version),
         )
