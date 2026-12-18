@@ -1,4 +1,6 @@
-const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:8000";
+const API_BASE = import.meta.env.PROD
+  ? ""
+  : (import.meta.env.VITE_API_BASE || "http://localhost:8000");
 export const ACCESS_TOKEN_KEY = "universal-ai-access-token";
 export const REFRESH_TOKEN_KEY = "universal-ai-refresh-token";
 export const USER_EMAIL_KEY = "universal-ai-user-email";
