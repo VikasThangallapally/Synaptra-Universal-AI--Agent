@@ -34,10 +34,20 @@ export async function apiRequest(
     headers.set("Authorization", `Bearer ${accessToken}`);
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-  });
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error(
+        `Cannot reach the API. Check VITE_API_BASE and the Render service. (${API_BASE})`,
+      );
+    }
+    throw error;
+  }
 
   if (
     response.status === 401

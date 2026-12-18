@@ -143,6 +143,31 @@ def test_invalid_email_reset_code_is_rejected(auth_client, monkeypatch):
     assert response.status_code == 400
 
 
+def test_smtp_delivery_failure_is_reported(auth_client, monkeypatch):
+    from app.services.smtp_email import EmailDeliveryError
+
+    auth_client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Test User",
+            "email": "smtp-failure@example.com",
+            "password": "SecurePass123",
+        },
+    )
+
+    def fail_delivery(_email, _code):
+        raise EmailDeliveryError("SMTP unavailable")
+
+    monkeypatch.setattr("app.api.v1.auth.send_password_reset_code", fail_delivery)
+    response = auth_client.post(
+        "/api/v1/auth/password-reset/request",
+        json={"email": "smtp-failure@example.com"},
+    )
+
+    assert response.status_code == 503
+    assert "SMTP" in response.json()["detail"]
+
+
 def test_smtp_password_reset_email(monkeypatch):
     from app.services.smtp_email import send_password_reset_code
 

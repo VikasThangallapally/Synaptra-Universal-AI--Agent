@@ -66,6 +66,11 @@ def request_password_reset(
             send_password_reset_code(user.email, code)
         except EmailDeliveryError as exc:
             logger.error("Password reset email delivery failed (%s)", type(exc).__name__)
+            reset_codes.invalidate(user.email)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Email delivery is unavailable. Check the SMTP configuration and try again.",
+            ) from exc
     return {
         "detail": "If an account with this email exists, a reset code has been sent.",
     }

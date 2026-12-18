@@ -36,6 +36,9 @@ class PasswordResetRepository:
             upsert=True,
         )
 
+    def invalidate(self, email: str) -> None:
+        self.collection.delete_one({"email": email.lower()})
+
     def verify(self, email: str, code: str) -> bool:
         record = self.collection.find_one({"email": email.lower()})
         if record is None:
