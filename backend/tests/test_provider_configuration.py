@@ -14,6 +14,22 @@ from app.llm import embeddings, model_factory
 from app.rag.ingestion import ingest_document, validate_embedding_dimensions
 
 
+def test_smtp_supports_legacy_render_variable_names(monkeypatch):
+    monkeypatch.delenv("SMTP_USERNAME", raising=False)
+    monkeypatch.delenv("SMTP_PASSWORD", raising=False)
+    monkeypatch.delenv("SMTP_FROM_EMAIL", raising=False)
+    monkeypatch.setenv("SMTP_USER", "legacy@gmail.com")
+    monkeypatch.setenv("SMTP_PASS", "legacy-app-password")
+    monkeypatch.setenv("SMTP_FROM", "legacy@gmail.com")
+    get_settings.cache_clear()
+
+    settings = Settings()
+
+    assert settings.smtp_username == "legacy@gmail.com"
+    assert settings.smtp_password == "legacy-app-password"
+    assert settings.smtp_from_email == "legacy@gmail.com"
+
+
 def test_groq_factory_never_builds_openai_chat(monkeypatch):
     captured = {}
 

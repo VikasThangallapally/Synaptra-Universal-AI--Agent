@@ -6,6 +6,7 @@ from pymongo.database import Database
 from pymongo.errors import PyMongoError
 
 from app.database.mongo import get_db
+from app.config import get_settings
 
 
 router = APIRouter(tags=["health"])
@@ -25,6 +26,25 @@ async def root() -> dict:
 @router.get("/health")
 async def health() -> dict:
     return {"status": "ok"}
+
+
+@router.get("/health/smtp")
+async def smtp_health() -> dict:
+    settings = get_settings()
+    configured = bool(
+        settings.smtp_username
+        and settings.smtp_password
+        and settings.smtp_from_email
+    )
+    return {
+        "status": "configured" if configured else "missing_configuration",
+        "host": settings.smtp_host,
+        "port": settings.smtp_port,
+        "tls": settings.smtp_use_tls,
+        "username_configured": bool(settings.smtp_username),
+        "password_configured": bool(settings.smtp_password),
+        "from_email_configured": bool(settings.smtp_from_email),
+    }
 
 
 @router.get("/ready")
