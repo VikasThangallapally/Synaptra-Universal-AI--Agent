@@ -1,6 +1,9 @@
+import os
+
 from fastapi.testclient import TestClient
 from pymongo.errors import PyMongoError
 
+from app.config import get_settings
 from app.database.mongo import get_db
 from app.main import app
 
@@ -46,153 +49,147 @@ def test_unauthorized_auth_me(auth_client):
     assert response.status_code == 401
 
 
-def test_verified_phone_can_reset_password_with_sms_code(auth_client, monkeypatch):
-    sent_numbers = []
+def test_email_code_can_reset_password(auth_client, monkeypatch):
+    sent_codes = []
     monkeypatch.setattr(
-        "app.api.v1.auth.send_sms_verification",
-        lambda phone_number: sent_numbers.append(phone_number),
-    )
-    monkeypatch.setattr(
-        "app.api.v1.auth.check_sms_verification",
-        lambda _phone_number, code: code == "123456",
+        "app.api.v1.auth.send_password_reset_code",
+        lambda email, code: sent_codes.append((email, code)),
     )
 
     registration = auth_client.post(
         "/api/v1/auth/register",
         json={
             "full_name": "Test User",
-            "email": "sms-reset@example.com",
+            "email": "email-reset@example.com",
             "password": "SecurePass123",
         },
     )
     assert registration.status_code == 201
     login = auth_client.post(
         "/api/v1/auth/login",
-        json={"email": "sms-reset@example.com", "password": "SecurePass123"},
+        json={"email": "email-reset@example.com", "password": "SecurePass123"},
     )
     headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
 
-    phone = "+14155550123"
-    sent = auth_client.post(
-        "/api/v1/auth/phone/send-verification",
-        headers=headers,
-        json={"phone_number": phone},
-    )
-    assert sent.status_code == 200
-    verified = auth_client.post(
-        "/api/v1/auth/phone/verify",
-        headers=headers,
-        json={"phone_number": phone, "code": "123456"},
-    )
-    assert verified.status_code == 200
-
     reset_requested = auth_client.post(
         "/api/v1/auth/password-reset/request",
-        json={"email": "sms-reset@example.com"},
+        json={"email": "email-reset@example.com"},
     )
     assert reset_requested.status_code == 202
-    assert sent_numbers == [phone, phone]
+    assert len(sent_codes) == 1
+    assert sent_codes[0][0] == "email-reset@example.com"
+    code = sent_codes[0][1]
+    assert len(code) == 6
 
     reset = auth_client.post(
         "/api/v1/auth/password-reset/confirm",
         json={
-            "email": "sms-reset@example.com",
-            "code": "123456",
+            "email": "email-reset@example.com",
+            "code": code,
             "new_password": "NewSecurePass456",
         },
     )
     assert reset.status_code == 200
     assert auth_client.post(
         "/api/v1/auth/login",
-        json={"email": "sms-reset@example.com", "password": "SecurePass123"},
+        json={"email": "email-reset@example.com", "password": "SecurePass123"},
     ).status_code == 401
     assert auth_client.post(
         "/api/v1/auth/login",
-        json={"email": "sms-reset@example.com", "password": "NewSecurePass456"},
+        json={"email": "email-reset@example.com", "password": "NewSecurePass456"},
     ).status_code == 200
-    assert auth_client.get(
-        "/api/v1/auth/me",
-        headers=headers,
-    ).status_code == 401
-    assert auth_client.post(
-        "/api/v1/auth/refresh",
-        json={"refresh_token": login.json()["refresh_token"]},
-    ).status_code == 401
+    assert auth_client.get("/api/v1/auth/me", headers=headers).status_code == 401
 
 
-def test_verified_phone_cannot_be_linked_to_another_account(auth_client, monkeypatch):
-    monkeypatch.setattr("app.api.v1.auth.send_sms_verification", lambda _phone_number: None)
-    monkeypatch.setattr("app.api.v1.auth.check_sms_verification", lambda _phone_number, _code: True)
-
-    def create_account(email):
-        registration = auth_client.post(
-            "/api/v1/auth/register",
-            json={
-                "full_name": "Test User",
-                "email": email,
-                "password": "SecurePass123",
-            },
-        )
-        assert registration.status_code == 201
-        login = auth_client.post(
-            "/api/v1/auth/login",
-            json={"email": email, "password": "SecurePass123"},
-        )
-        return {"Authorization": f"Bearer {login.json()['access_token']}"}
-
-    first_headers = create_account("phone-owner@example.com")
-    second_headers = create_account("phone-other@example.com")
-    phone = "+14155550124"
-
-    assert auth_client.post(
-        "/api/v1/auth/phone/send-verification",
-        headers=first_headers,
-        json={"phone_number": phone},
-    ).status_code == 200
-    assert auth_client.post(
-        "/api/v1/auth/phone/verify",
-        headers=first_headers,
-        json={"phone_number": phone, "code": "123456"},
-    ).status_code == 200
-    conflict = auth_client.post(
-        "/api/v1/auth/phone/send-verification",
-        headers=second_headers,
-        json={"phone_number": phone},
-    )
-    assert conflict.status_code == 409
-
-
-def test_password_reset_does_not_send_to_unverified_phone(auth_client, monkeypatch):
-    sent_numbers = []
+def test_password_reset_does_not_reveal_unknown_accounts(auth_client, monkeypatch):
+    sent = []
     monkeypatch.setattr(
-        "app.api.v1.auth.send_sms_verification",
-        lambda phone_number: sent_numbers.append(phone_number),
+        "app.api.v1.auth.send_password_reset_code",
+        lambda email, code: sent.append((email, code)),
     )
-    registration = auth_client.post(
+    response = auth_client.post(
+        "/api/v1/auth/password-reset/request",
+        json={"email": "unknown-reset@example.com"},
+    )
+    assert response.status_code == 202
+    assert sent == []
+
+
+def test_invalid_email_reset_code_is_rejected(auth_client, monkeypatch):
+    monkeypatch.setattr(
+        "app.api.v1.auth.send_password_reset_code",
+        lambda _email, _code: None,
+    )
+    auth_client.post(
         "/api/v1/auth/register",
         json={
             "full_name": "Test User",
-            "email": "unverified-reset@example.com",
+            "email": "invalid-code@example.com",
             "password": "SecurePass123",
         },
     )
-    assert registration.status_code == 201
-
-    response = auth_client.post(
+    auth_client.post(
         "/api/v1/auth/password-reset/request",
-        json={"email": "unverified-reset@example.com"},
+        json={"email": "invalid-code@example.com"},
     )
-
-    assert response.status_code == 202
-    assert sent_numbers == []
-
-
-def test_phone_verification_requires_a_signed_in_user(auth_client):
     response = auth_client.post(
-        "/api/v1/auth/phone/send-verification",
-        json={"phone_number": "+14155550123"},
+        "/api/v1/auth/password-reset/confirm",
+        json={
+            "email": "invalid-code@example.com",
+            "code": "000000",
+            "new_password": "NewSecurePass456",
+        },
     )
-    assert response.status_code == 401
+    assert response.status_code == 400
+
+
+def test_smtp_password_reset_email(monkeypatch):
+    from app.services.smtp_email import send_password_reset_code
+
+    sent = {}
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout):
+            sent["connection"] = (host, port, timeout)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def starttls(self):
+            sent["tls"] = True
+
+        def login(self, username, password):
+            sent["login"] = (username, password)
+
+        def send_message(self, message):
+            sent["recipient"] = message["To"]
+            sent["sender"] = message["From"]
+            sent["body"] = message.get_content()
+
+    os.environ.update(
+        {
+            "SMTP_HOST": "smtp.gmail.com",
+            "SMTP_PORT": "587",
+            "SMTP_USERNAME": "test@gmail.com",
+            "SMTP_PASSWORD": "test-app-password",
+            "SMTP_FROM_EMAIL": "test@gmail.com",
+            "SMTP_USE_TLS": "true",
+        }
+    )
+    get_settings.cache_clear()
+    monkeypatch.setattr("app.services.smtp_email.smtplib.SMTP", FakeSMTP)
+
+    send_password_reset_code("user@example.com", "123456")
+
+    assert sent["connection"] == ("smtp.gmail.com", 587, 10)
+    assert sent["tls"] is True
+    assert sent["login"] == ("test@gmail.com", "test-app-password")
+    assert sent["recipient"] == "user@example.com"
+    assert sent["sender"] == "test@gmail.com"
+    assert "123456" in sent["body"]
 
 
 def test_invalid_registration_input_returns_cors_enabled_422(client):

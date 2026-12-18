@@ -40,15 +40,14 @@ Keep `LLM_PROVIDER=groq`, `EMBEDDING_PROVIDER=openai`,
 `OPENAI_EMBEDDING_MODEL=text-embedding-3-small`, and
 `EMBEDDING_DIMENSIONS=1536`.
 
-### SMS password recovery
+### Gmail SMTP password recovery
 
-Password recovery uses Twilio Verify. Create a Verify service in Twilio and set
-`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_VERIFY_SERVICE_SID` in
-the backend environment. Keep these values private. A signed-in user must add
-and verify a phone number in E.164 format (for example, `+14155550123`) under
-**Phone security** before SMS password recovery is available. Existing accounts
-can enroll a phone after signing in. The reset request endpoint sends codes
-only to the verified number already stored on that account.
+Password recovery uses a six-digit code delivered through Gmail SMTP. In a Google
+account with 2-Step Verification enabled, create an App Password and set
+`SMTP_USERNAME`, `SMTP_PASSWORD`, and `SMTP_FROM_EMAIL`. Use `smtp.gmail.com`,
+port `587`, and `SMTP_USE_TLS=true`. Do not use the normal Gmail password.
+Optionally set `PASSWORD_RESET_CODE_TTL_MINUTES` (default `10`). Codes are hashed
+in MongoDB, expire automatically, and are invalidated after five incorrect attempts.
 
 ### Initialize database indexes
 

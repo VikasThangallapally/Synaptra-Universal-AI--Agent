@@ -30,9 +30,13 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
     refresh_token_expire_days: int = 7
-    twilio_account_sid: str = ""
-    twilio_auth_token: str = ""
-    twilio_verify_service_sid: str = ""
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = ""
+    smtp_use_tls: bool = True
+    password_reset_code_ttl_minutes: int = 10
 
     langsmith_tracing: bool = Field(
         default=False,

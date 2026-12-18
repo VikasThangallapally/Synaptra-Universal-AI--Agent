@@ -194,8 +194,8 @@ function AuthScreen({ onAuthenticated, theme, onToggleTheme }) {
           <p className="auth-intro">
             {resetting
               ? confirmingReset
-                ? "Enter the SMS code sent to your verified phone and choose a new password."
-                : "We’ll send a one-time code to the verified phone number linked to your account."
+                ? "Enter the email code sent to your account and choose a new password."
+                : "We’ll send a one-time code to your registered email address."
               : registering
               ? "Set up your personal workspace and discover what you can do with AI."
               : "Your conversations are right where you left them."}
@@ -221,7 +221,7 @@ function AuthScreen({ onAuthenticated, theme, onToggleTheme }) {
             </label>
             {confirmingReset && (
               <label className="form-field">
-                <span>SMS verification code</span>
+                <span>Email verification code</span>
                 <input autoComplete="one-time-code" inputMode="numeric" value={resetCode} onChange={(event) => setResetCode(event.target.value)} placeholder="Enter the code" required />
               </label>
             )}
@@ -235,112 +235,17 @@ function AuthScreen({ onAuthenticated, theme, onToggleTheme }) {
             {error && <p className="form-error" role="alert">{error}</p>}
             {notice && <p className="form-notice" role="status">{notice}</p>}
             <button className="primary-button auth-submit" type="submit" disabled={busy}>
-              <span>{busy ? "One moment…" : mode === "forgot" ? "Send SMS code" : confirmingReset ? "Reset password" : registering ? "Create account" : "Sign in"}</span>
+              <span>{busy ? "One moment…" : mode === "forgot" ? "Send email code" : confirmingReset ? "Reset password" : registering ? "Create account" : "Sign in"}</span>
               <Icon name="arrow" size={17} />
             </button>
           </form>
           {mode === "login" && <button className="auth-text-button forgot-password-link" type="button" onClick={() => { setMode("forgot"); setPassword(""); setError(""); setNotice(""); }}>Forgot password?</button>}
-          {confirmingReset && <button className="auth-text-button" type="button" onClick={() => { setMode("forgot"); setResetCode(""); setError(""); setNotice(""); }}>Resend SMS code</button>}
+          {confirmingReset && <button className="auth-text-button" type="button" onClick={() => { setMode("forgot"); setResetCode(""); setError(""); setNotice(""); }}>Resend email code</button>}
           {resetting && <button className="auth-text-button" type="button" onClick={() => { setMode("login"); setError(""); setNotice(""); }}>Back to sign in</button>}
           {!resetting && <p className="privacy-note">Your account is private to you.</p>}
         </div>
       </section>
     </main>
-  );
-}
-
-function PhoneSecurityDialog({ onClose, onUnauthorized }) {
-  const [phoneNumber, setPhoneNumber] = useState("");
-  const [code, setCode] = useState("");
-  const [codeSent, setCodeSent] = useState(false);
-  const [verified, setVerified] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    apiRequest("/api/v1/auth/me", {}, onUnauthorized)
-      .then((account) => {
-        if (!active) return;
-        setPhoneNumber(account.phone_number || "");
-        setVerified(account.phone_verified);
-      })
-      .catch((requestError) => {
-        if (active) setError(requestError.message || "Could not load phone security.");
-      });
-    return () => { active = false; };
-  }, [onUnauthorized]);
-
-  async function submit(event) {
-    event.preventDefault();
-    setError("");
-    setNotice("");
-    setBusy(true);
-    try {
-      const path = codeSent ? "/api/v1/auth/phone/verify" : "/api/v1/auth/phone/send-verification";
-      const body = codeSent ? { phone_number: phoneNumber, code } : { phone_number: phoneNumber };
-      const response = await apiRequest(path, {
-        method: "POST",
-        body: JSON.stringify(body),
-      }, onUnauthorized);
-      if (codeSent) {
-        setVerified(true);
-        setNotice(response.detail);
-      } else {
-        setCodeSent(true);
-        setNotice("Enter the code sent to your phone.");
-      }
-    } catch (requestError) {
-      setError(requestError.message || "Could not update phone security.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="dialog-backdrop" role="presentation">
-      <section className="phone-security-dialog" role="dialog" aria-modal="true" aria-labelledby="phone-security-title">
-        <button className="dialog-close" type="button" onClick={onClose} aria-label="Close phone security">×</button>
-        <p className="section-overline">ACCOUNT SECURITY</p>
-        <h2 id="phone-security-title">Phone security</h2>
-        <p className="auth-intro">Verify a phone number to use it for password recovery SMS.</p>
-        {verified ? (
-          <div className="phone-verified">
-            <p className="form-notice" role="status">Verified phone: {phoneNumber}</p>
-            <p className="password-note">This number is linked to your account for password recovery.</p>
-          </div>
-        ) : (
-          <form className="auth-form phone-security-form" onSubmit={submit}>
-            <label className="form-field">
-              <span>Phone number (international format)</span>
-              <input
-                autoComplete="tel"
-                type="tel"
-                value={phoneNumber}
-                onChange={(event) => setPhoneNumber(event.target.value)}
-                placeholder="+14155550123"
-                pattern="\+[1-9][0-9]{7,14}"
-                required
-              />
-            </label>
-            {codeSent && (
-              <label className="form-field">
-                <span>SMS verification code</span>
-                <input autoComplete="one-time-code" inputMode="numeric" value={code} onChange={(event) => setCode(event.target.value)} required />
-              </label>
-            )}
-            {error && <p className="form-error" role="alert">{error}</p>}
-            {notice && <p className="form-notice" role="status">{notice}</p>}
-            <button className="primary-button auth-submit" type="submit" disabled={busy}>
-              <span>{busy ? "One moment…" : codeSent ? "Verify phone" : "Send SMS code"}</span>
-              <Icon name="arrow" size={17} />
-            </button>
-          </form>
-        )}
-        {verified && <button className="primary-button dialog-done" type="button" onClick={onClose}>Done</button>}
-      </section>
-    </div>
   );
 }
 
@@ -527,7 +432,6 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [historyError, setHistoryError] = useState("");
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
-  const [phoneSecurityOpen, setPhoneSecurityOpen] = useState(false);
   const messagesRef = useRef(null);
   const sendingRef = useRef(false);
 
@@ -719,7 +623,6 @@ export default function App() {
             {activeConversation?.title || (activeId ? "Conversation" : "New conversation")}
           </div>
           <div className="header-account">
-            <button className="phone-security-button" type="button" onClick={() => setPhoneSecurityOpen(true)}>Phone security</button>
             <span className="header-avatar">{user.slice(0, 1).toUpperCase()}</span>
             <ThemeToggle
               theme={theme}
@@ -728,14 +631,6 @@ export default function App() {
             <button type="button" onClick={signOut}>Sign out</button>
           </div>
         </header>
-
-        {phoneSecurityOpen && (
-          <PhoneSecurityDialog
-            onClose={() => setPhoneSecurityOpen(false)}
-            onUnauthorized={handleUnauthorized}
-          />
-        )}
-
         <div className="conversation-content" ref={messagesRef} aria-live="polite">
           {isLoadingConversation && <div className="conversation-loading"><span />Opening conversation…</div>}
           {!messages.length && !isLoadingConversation && <EmptyConversation onSuggestion={sendMessage} />}

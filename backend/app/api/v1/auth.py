@@ -2,7 +2,7 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pymongo.database import Database
-from pymongo.errors import DuplicateKeyError
+import secrets
 
 from app.core.authentication import (
     decode_token,
@@ -14,22 +14,18 @@ from app.database.mongo import get_db
 from app.database.records import User
 from app.database.repositories.user_repository import UserRepository
 from app.database.schemas import UserResponse
+from app.database.repositories.password_reset_repository import PasswordResetRepository
+from app.config import get_settings
 from app.services.auth_service import (
     AuthService,
     LoginRequest,
     PasswordResetConfirmRequest,
     PasswordResetRequest,
-    PhoneNumberRequest,
-    PhoneVerificationRequest,
     RefreshRequest,
     RegisterRequest,
     TokenResponse,
 )
-from app.services.twilio_verify import (
-    OTPProviderError,
-    check_sms_verification,
-    send_sms_verification,
-)
+from app.services.smtp_email import EmailDeliveryError, send_password_reset_code
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
@@ -51,84 +47,27 @@ def login(request: LoginRequest, db: Database = Depends(get_db)):
     return AuthService(db).create_tokens(user)
 
 
-@router.post("/phone/send-verification")
-def send_phone_verification(
-    request: PhoneNumberRequest,
-    current_user: User = Depends(get_current_user),
-    db: Database = Depends(get_db),
-):
-    users = UserRepository(db)
-    users.ensure_phone_number_index()
-    if current_user.phone_verified:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="A verified phone number is already linked to this account",
-        )
-    existing_user = users.get_by_phone_number(request.phone_number)
-    if existing_user is not None and existing_user.id != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="This phone number is already linked to another account",
-        )
-    try:
-        send_sms_verification(request.phone_number)
-    except OTPProviderError as exc:
-        logger.error("Phone verification SMS failed (%s)", type(exc).__name__)
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Could not send an SMS code. Check the Twilio configuration and try again.",
-        ) from exc
-    return {"detail": "Verification code sent."}
-
-
-@router.post("/phone/verify")
-def verify_phone(
-    request: PhoneVerificationRequest,
-    current_user: User = Depends(get_current_user),
-    db: Database = Depends(get_db),
-):
-    users = UserRepository(db)
-    if current_user.phone_verified:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="A verified phone number is already linked to this account",
-        )
-    try:
-        approved = check_sms_verification(request.phone_number, request.code)
-    except OTPProviderError as exc:
-        logger.error("Phone verification code check failed (%s)", type(exc).__name__)
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Could not verify the SMS code. Try again later.",
-        ) from exc
-    if not approved:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="The SMS code is invalid or expired",
-        )
-    try:
-        users.set_verified_phone(current_user.id, request.phone_number)
-    except DuplicateKeyError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="This phone number is already linked to another account",
-        ) from exc
-    return {"detail": "Phone number verified."}
-
-
 @router.post("/password-reset/request", status_code=status.HTTP_202_ACCEPTED)
 def request_password_reset(
     request: PasswordResetRequest,
     db: Database = Depends(get_db),
 ):
+    settings = get_settings()
     user = UserRepository(db).get_by_email(str(request.email).lower())
-    if user is not None and user.is_active and user.phone_number and user.phone_verified:
+    if user is not None and user.is_active:
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        reset_codes = PasswordResetRepository(
+            db,
+            settings.jwt_secret_key,
+            settings.password_reset_code_ttl_minutes,
+        )
+        reset_codes.issue(user.email, code)
         try:
-            send_sms_verification(user.phone_number)
-        except OTPProviderError as exc:
-            logger.error("Password reset SMS failed (%s)", type(exc).__name__)
+            send_password_reset_code(user.email, code)
+        except EmailDeliveryError as exc:
+            logger.error("Password reset email delivery failed (%s)", type(exc).__name__)
     return {
-        "detail": "If an account has a verified phone number, a code may arrive shortly.",
+        "detail": "If an account with this email exists, a reset code has been sent.",
     }
 
 
@@ -140,19 +79,18 @@ def confirm_password_reset(
     AuthService.validate_password(request.new_password)
     users = UserRepository(db)
     user = users.get_by_email(str(request.email).lower())
-    if user is None or not user.is_active or not user.phone_number or not user.phone_verified:
+    if user is None or not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="The code is invalid, expired, or could not be verified",
         )
-    try:
-        approved = check_sms_verification(user.phone_number, request.code)
-    except OTPProviderError as exc:
-        logger.error("Password reset code check failed (%s)", type(exc).__name__)
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="The code is invalid, expired, or could not be verified",
-        ) from exc
+    settings = get_settings()
+    reset_codes = PasswordResetRepository(
+        db,
+        settings.jwt_secret_key,
+        settings.password_reset_code_ttl_minutes,
+    )
+    approved = reset_codes.verify(user.email, request.code)
     if not approved:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

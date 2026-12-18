@@ -24,14 +24,6 @@ class LoginRequest(BaseModel):
     password: str
 
 
-class PhoneNumberRequest(BaseModel):
-    phone_number: str = Field(pattern=r"^\+[1-9][0-9]{7,14}$")
-
-
-class PhoneVerificationRequest(PhoneNumberRequest):
-    code: str = Field(pattern=r"^[0-9]{4,10}$")
-
-
 class PasswordResetRequest(BaseModel):
     email: EmailStr
 

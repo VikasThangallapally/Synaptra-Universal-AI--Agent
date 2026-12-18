@@ -14,5 +14,3 @@ class UserResponse(ORMModel):
     email: str
     is_active: bool
     created_at: datetime
-    phone_number: str | None = None
-    phone_verified: bool = False

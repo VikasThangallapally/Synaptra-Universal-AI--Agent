@@ -40,13 +40,16 @@ values into source files:
 - `JWT_SECRET_KEY` — random secret, at least 32 characters
 - `CORS_ORIGINS` — JSON list with the deployed Vercel origin, for example
   `["https://your-project.vercel.app"]`
-- `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and
-  `TWILIO_VERIFY_SERVICE_SID` — Twilio Verify credentials for phone enrollment
-  and SMS password recovery
+- `SMTP_HOST` — SMTP server host, `smtp.gmail.com` for Gmail
+- `SMTP_PORT` — SMTP port, `587` for Gmail STARTTLS
+- `SMTP_USERNAME` — Gmail address used to authenticate
+- `SMTP_PASSWORD` — Gmail app password, not the normal account password
+- `SMTP_FROM_EMAIL` — sender email address; normally the same Gmail address
+- `SMTP_USE_TLS=true` — enable Gmail STARTTLS
+- `PASSWORD_RESET_CODE_TTL_MINUTES` — optional code lifetime, default `10`
 
-After adding these values and deploying, users sign in, open **Phone security**,
-and verify their number in international E.164 format before SMS password reset
-can be used.
+After deployment, users can choose **Forgot password?** and enter the six-digit
+email code to reset their password.
 
 After both services deploy, verify the Render `/health` endpoint and sign in
 through the Vercel site. Render's free service may sleep when idle, so the first

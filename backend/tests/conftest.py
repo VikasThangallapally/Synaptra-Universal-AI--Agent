@@ -23,6 +23,13 @@ os.environ.update(
         "LANGSMITH_TRACING": "false",
         "LANGSMITH_API_KEY": "",
         "CORS_ORIGINS": '["http://localhost:5173"]',
+        "SMTP_HOST": "smtp.gmail.com",
+        "SMTP_PORT": "587",
+        "SMTP_USERNAME": "",
+        "SMTP_PASSWORD": "",
+        "SMTP_FROM_EMAIL": "",
+        "SMTP_USE_TLS": "true",
+        "PASSWORD_RESET_CODE_TTL_MINUTES": "10",
     }
 )
 
@@ -41,12 +48,6 @@ def auth_client():
     client = mongomock.MongoClient()
     database = client["test"]
     database["users"].create_index("email", unique=True)
-    database["users"].create_index(
-        "phone_number",
-        unique=True,
-        sparse=True,
-        name="uq_users_phone_number",
-    )
 
     def override_get_db():
         yield database
