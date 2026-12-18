@@ -60,16 +60,22 @@ def request_password_reset(
             db,
             settings.jwt_secret_key,
             settings.password_reset_code_ttl_minutes,
+            settings.password_reset_resend_seconds,
         )
+        if not reset_codes.can_issue(user.email):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Please wait before requesting another email code.",
+            )
         reset_codes.issue(user.email, code)
         try:
             send_password_reset_code(user.email, code)
         except EmailDeliveryError as exc:
-            logger.error("Password reset email delivery failed (%s)", type(exc).__name__)
+            logger.error("Password reset email delivery failed: %s", exc.log_detail)
             reset_codes.invalidate(user.email)
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Email delivery is unavailable. Check the SMTP configuration and try again.",
+                detail=exc.public_detail,
             ) from exc
     return {
         "detail": "If an account with this email exists, a reset code has been sent.",
@@ -94,6 +100,7 @@ def confirm_password_reset(
         db,
         settings.jwt_secret_key,
         settings.password_reset_code_ttl_minutes,
+        settings.password_reset_resend_seconds,
     )
     approved = reset_codes.verify(user.email, request.code)
     if not approved:

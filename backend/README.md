@@ -48,6 +48,10 @@ account with 2-Step Verification enabled, create an App Password and set
 port `587`, and `SMTP_USE_TLS=true`. Do not use the normal Gmail password.
 Optionally set `PASSWORD_RESET_CODE_TTL_MINUTES` (default `10`). Codes are hashed
 in MongoDB, expire automatically, and are invalidated after five incorrect attempts.
+Resending is limited to once per `PASSWORD_RESET_RESEND_SECONDS` (default `60`).
+Use `/health/smtp` to verify that credentials are configured without exposing
+them, and use `/health/smtp/test` to authenticate to Gmail without sending a reset
+email.
 
 ### Initialize database indexes
 

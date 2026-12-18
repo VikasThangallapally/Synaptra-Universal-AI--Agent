@@ -47,6 +47,7 @@ values into source files:
 - `SMTP_FROM_EMAIL` — sender email address; normally the same Gmail address
 - `SMTP_USE_TLS=true` — enable Gmail STARTTLS
 - `PASSWORD_RESET_CODE_TTL_MINUTES` — optional code lifetime, default `10`
+- `PASSWORD_RESET_RESEND_SECONDS` — resend cooldown, default `60`
 
 After deployment, users can choose **Forgot password?** and enter the six-digit
 email code to reset their password.

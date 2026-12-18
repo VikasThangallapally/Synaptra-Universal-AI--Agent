@@ -233,6 +233,72 @@ def test_smtp_password_reset_email(monkeypatch):
     assert "123456" in sent["body"]
 
 
+def test_password_reset_resend_is_limited(auth_client, monkeypatch):
+    monkeypatch.setattr(
+        "app.api.v1.auth.send_password_reset_code",
+        lambda _email, _code: None,
+    )
+    auth_client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Test User",
+            "email": "resend-limit@example.com",
+            "password": "SecurePass123",
+        },
+    )
+    first = auth_client.post(
+        "/api/v1/auth/password-reset/request",
+        json={"email": "resend-limit@example.com"},
+    )
+    second = auth_client.post(
+        "/api/v1/auth/password-reset/request",
+        json={"email": "resend-limit@example.com"},
+    )
+    assert first.status_code == 202
+    assert second.status_code == 429
+    assert "wait" in second.json()["detail"].lower()
+
+
+def test_password_reset_invalid_codes_are_limited(auth_client, monkeypatch):
+    sent_codes = []
+    monkeypatch.setattr(
+        "app.api.v1.auth.send_password_reset_code",
+        lambda _email, code: sent_codes.append(code),
+    )
+    auth_client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Test User",
+            "email": "attempt-limit@example.com",
+            "password": "SecurePass123",
+        },
+    )
+    auth_client.post(
+        "/api/v1/auth/password-reset/request",
+        json={"email": "attempt-limit@example.com"},
+    )
+    for _attempt in range(5):
+        response = auth_client.post(
+            "/api/v1/auth/password-reset/confirm",
+            json={
+                "email": "attempt-limit@example.com",
+                "code": "000000",
+                "new_password": "NewSecurePass456",
+            },
+        )
+        assert response.status_code == 400
+
+    response = auth_client.post(
+        "/api/v1/auth/password-reset/confirm",
+        json={
+            "email": "attempt-limit@example.com",
+            "code": sent_codes[0],
+            "new_password": "NewSecurePass456",
+        },
+    )
+    assert response.status_code == 400
+
+
 def test_invalid_registration_input_returns_cors_enabled_422(client):
     response = client.post(
         "/api/v1/auth/register",

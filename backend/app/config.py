@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     )
     smtp_use_tls: bool = True
     password_reset_code_ttl_minutes: int = 10
+    password_reset_resend_seconds: int = 60
 
     langsmith_tracing: bool = Field(
         default=False,

@@ -7,6 +7,7 @@ from pymongo.errors import PyMongoError
 
 from app.database.mongo import get_db
 from app.config import get_settings
+from app.services.smtp_email import EmailDeliveryError, test_smtp_connection
 
 
 router = APIRouter(tags=["health"])
@@ -45,6 +46,18 @@ async def smtp_health() -> dict:
         "password_configured": bool(settings.smtp_password),
         "from_email_configured": bool(settings.smtp_from_email),
     }
+
+
+@router.get("/health/smtp/test")
+async def smtp_connection_test() -> dict:
+    try:
+        result = test_smtp_connection()
+    except EmailDeliveryError as exc:
+        return JSONResponse(
+            status_code=503,
+            content={"status": "delivery_failed", "detail": exc.public_detail},
+        )
+    return {"status": "authenticated", "result": result}
 
 
 @router.get("/ready")

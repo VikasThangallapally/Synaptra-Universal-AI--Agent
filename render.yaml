@@ -40,5 +40,7 @@ services:
         value: "true"
       - key: PASSWORD_RESET_CODE_TTL_MINUTES
         value: "10"
+      - key: PASSWORD_RESET_RESEND_SECONDS
+        value: "60"
       - key: CORS_ORIGINS
         sync: false
