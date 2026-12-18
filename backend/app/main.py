@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
+import re
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from pymongo.errors import PyMongoError
@@ -49,6 +50,25 @@ app.add_middleware(
 )
 app.add_middleware(RequestLoggingMiddleware)
 app.include_router(api_router)
+
+
+@app.middleware("http")
+async def guarantee_synaptra_cors(request: Request, call_next):
+    origin = request.headers.get("origin")
+    allowed = (
+        origin in settings.cors_origins
+        or origin == "http://localhost:5173"
+        or (
+            origin is not None
+            and re.fullmatch(r"https://([a-zA-Z0-9-]+\.)*vercel\.app", origin) is not None
+        )
+    )
+    response = await call_next(request)
+    if allowed and origin:
+        response.headers.setdefault("access-control-allow-origin", origin)
+        response.headers.setdefault("access-control-allow-credentials", "true")
+        response.headers.setdefault("vary", "Origin")
+    return response
 
 app.add_exception_handler(HTTPException, http_exception_handler)
 app.add_exception_handler(
