@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from pymongo.errors import PyMongoError
 
 from app.config import get_settings
+from app.database.records import User, from_document
 from app.database.mongo import get_db
 from app.main import app
 
@@ -32,6 +33,21 @@ def test_register_login_and_me(auth_client):
     )
     assert me.status_code == 200
     assert me.json()["email"] == "test@example.com"
+
+
+def test_existing_user_record_ignores_legacy_phone_fields():
+    legacy_document = {
+        "_id": "12345678-1234-1234-1234-123456789abc",
+        "full_name": "Legacy User",
+        "email": "legacy@example.com",
+        "password_hash": "hash",
+        "is_active": True,
+        "phone_number": "+14155550123",
+        "phone_verified": True,
+    }
+    user = from_document(User, legacy_document)
+    assert user.email == "legacy@example.com"
+    assert user.full_name == "Legacy User"
 
 
 def test_duplicate_email(auth_client):

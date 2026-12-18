@@ -132,6 +132,8 @@ def to_document(record) -> dict:
 def from_document(record_type: type[Record], document: dict) -> Record:
     values = {key: value for key, value in document.items() if key != "_id"}
     values["id"] = document["_id"]
+    supported_fields = {field.name for field in fields(record_type)}
+    values = {key: value for key, value in values.items() if key in supported_fields or key == "id"}
     for name in _UUID_FIELDS[record_type]:
         if values.get(name) is not None:
             values[name] = UUID(values[name])
