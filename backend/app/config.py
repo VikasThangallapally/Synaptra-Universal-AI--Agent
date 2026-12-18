@@ -52,7 +52,10 @@ class Settings(BaseSettings):
     )
     langsmith_endpoint: str = "https://api.smith.langchain.com"
 
-    cors_origins: list[str] = ["http://localhost:5173"]
+    cors_origins: list[str] = [
+        "http://localhost:5173",
+        "https://synaptra-universal-ai-agent.vercel.app",
+    ]
 
     chunk_size: int = 1000
     chunk_overlap: int = 200
@@ -76,11 +79,29 @@ class Settings(BaseSettings):
                 try:
                     parsed = json.loads(value)
                     if isinstance(parsed, list):
-                        return [str(item) for item in parsed]
+                        origins = [str(item).rstrip("/") for item in parsed]
+                        production_origin = (
+                            "https://synaptra-universal-ai-agent.vercel.app"
+                        )
+                        if production_origin not in origins:
+                            origins.append(production_origin)
+                        return origins
                 except json.JSONDecodeError:
                     pass
-            return [origin.strip() for origin in value.split(",") if origin.strip()]
-        return value
+            origins = [
+                origin.strip().rstrip("/")
+                for origin in value.split(",")
+                if origin.strip()
+            ]
+        else:
+            origins = [
+                str(origin).rstrip("/")
+                for origin in value
+            ]
+        production_origin = "https://synaptra-universal-ai-agent.vercel.app"
+        if production_origin not in origins:
+            origins.append(production_origin)
+        return origins
 
     @field_validator("embedding_dimensions")
     @classmethod
